@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MASTER ADMIN - PREVIEW V4</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        :root { --main: #00f2ff; --bg: #0b0e14; --card: #1c222d; --red: #ff4d4d; --green: #00ff88; --gold: #ffcc00; }
+        body { background: var(--bg); color: #e1e1e1; font-family: 'Inter', 'Segoe UI', sans-serif; margin: 0; padding: 15px; overflow-x: hidden; }
+        
+        .header { text-align: center; margin-bottom: 20px; }
+        .header h1 { color: var(--gold); font-size: 22px; text-transform: uppercase; margin: 0; text-shadow: 0 0 10px rgba(255,204,0,0.3); }
+
+        /* Layout Grid */
+        .admin-layout { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 20px; }
+        .panel { background: var(--card); border-radius: 16px; border: 1px solid #2d3646; height: 750px; display: flex; flex-direction: column; box-shadow: 0 8px 32px rgba(0,0,0,0.4); }
+        
+        .panel-header { padding: 15px; border-bottom: 1px solid #2d3646; font-weight: bold; color: var(--main); display: flex; justify-content: space-between; align-items: center; }
+        .content-area { flex: 1; overflow-y: auto; padding: 15px; }
+
+        /* Form styling */
+        input, select, textarea { 
+            width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 10px; 
+            border: 1px solid #364050; background: #12171f; color: #fff; font-size: 14px; outline: none; transition: 0.3s;
+        }
+        input:focus { border-color: var(--main); box-shadow: 0 0 5px rgba(0,242,255,0.2); }
+        
+        button { 
+            width: 100%; padding: 12px; border-radius: 10px; border: none; font-weight: bold; 
+            cursor: pointer; transition: 0.2s; margin-bottom: 8px; font-size: 13px;
+        }
+        .btn-confirm { background: var(--green); color: #000; }
+        .btn-deny { background: var(--red); color: #fff; }
+        .btn-action { background: var(--main); color: #000; }
+
+        /* Table & Lists */
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; font-size: 12px; color: #718096; padding-bottom: 10px; border-bottom: 1px solid #2d3646; }
+        td { padding: 12px 0; border-bottom: 1px solid #242b38; font-size: 13px; }
+
+        /* Bank Request Card */
+        .req-card { background: #12171f; border: 1px solid #2d3646; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+        .req-info { display: flex; justify-content: space-between; margin-bottom: 10px; }
+        .req-user { font-weight: bold; color: var(--main); }
+        .req-amt { color: var(--green); font-weight: bold; }
+        .req-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .req-btns button { margin: 0; padding: 8px; font-size: 11px; }
+
+        /* Key Item */
+        .key-row { display: flex; justify-content: space-between; align-items: center; background: #12171f; padding: 8px 12px; border-radius: 8px; margin-bottom: 6px; font-family: monospace; font-size: 12px; }
+        .key-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1><span style="color:#fff">SHOP</span> MASTER CONTROL <span style="color:#fff">V4</span></h1>
+</div>
+
+<div class="admin-layout">
+    
+    <div class="panel">
+        <div class="panel-header">👥 QUẢN LÝ USER</div>
+        <div class="content-area">
+            <select id="sel-shop-u" onchange="loadUsers()">
+                <option value="users_shop1">SHOP 1 (Duy)</option>
+                <option value="users_shop2">SHOP 2 (Duy)</option>
+            </select>
+            <div id="user-list-area">
+                <table>
+                    <thead><tr><th>Tên User</th><th>Số dư</th><th>Xóa</th></tr></thead>
+                    <tbody id="tbody-users"></tbody>
+                </table>
+            </div>
+        </div>
+        <div style="padding: 15px; border-top: 1px solid #2d3646;">
+            <input type="text" id="edit-name" placeholder="Tên User cần chỉnh...">
+            <input type="number" id="edit-amt" placeholder="Số tiền (+/-)...">
+            <button class="btn-action" onclick="adjustBalance()">CẬP NHẬT SỐ DƯ</button>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <span>🏦 DUYỆT NẠP TIỀN</span>
+            <span style="font-size: 11px; color: #718096;" id="count-req">0 yêu cầu</span>
+        </div>
+        <div class="content-area" id="bank-req-list">
+            <p style="text-align:center; color:#4a5568; margin-top:50px;">Đang chờ yêu cầu từ khách...</p>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">🔑 KHO KEY</div>
+        <div class="content-area">
+            <select id="sel-key-path" onchange="loadKeys()">
+                <optgroup label="SHOP 1">
+                    <option value="shop1/ngay">S1 - Ngày</option>
+                    <option value="shop1/tuan">S1 - Tuần</option>
+                    <option value="shop1/thang">S1 - Tháng</option>
+                </optgroup>
+                <optgroup label="SHOP 2">
+                    <option value="shop2/tuan">S2 - Tuần</option>
+                    <option value="shop2/thang">S2 - Tháng</option>
+                </optgroup>
+            </select>
+            <div id="key-list-area" style="margin-bottom: 15px;">
+                </div>
+        </div>
+        <div style="padding: 15px; border-top: 1px solid #2d3646;">
+            <textarea id="inp-keys" placeholder="Dán danh sách key (mỗi dòng 1 key)..." style="height: 80px; resize: none;"></textarea>
+            <button class="btn-action" style="background: var(--green);" onclick="upKeys()">UP DANH SÁCH KEY</button>
+            <button class="btn-deny" style="font-size: 11px; background: #333;" onclick="clearStock()">XÓA SẠCH GÓI NÀY</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const fbConfig = {
+        apiKey: "AIzaSyBk6R1TDZeAxh37JQLgL_6Wl0v8m8Sg0",
+        authDomain: "shopctv-61f96.firebaseapp.com",
+        databaseURL: "https://shopctv-61f96-default-rtdb.asia-southeast1.firebasedatabase.app/",
+        projectId: "shopctv-61f96",
+        appId: "1:610663182342:web:83e255ec7921609395f190"
+    };
+    firebase.initializeApp(fbConfig);
+    const db = firebase.database();
+
+    // 1. QUẢN LÝ USER
+    function loadUsers() {
+        const path = document.getElementById('sel-shop-u').value;
+        db.ref(path).on('value', s => {
+            const tbody = document.getElementById('tbody-users');
+            tbody.innerHTML = "";
+            const data = s.val();
+            for(let u in data) {
+                tbody.innerHTML += `<tr>
+                    <td style="font-weight:bold">${u}</td>
+                    <td style="color:var(--gold)">${(data[u].balance||0).toLocaleString()}</td>
+                    <td><button onclick="delUser('${path}','${u}')" style="background:none; color:var(--red); padding:0; width:auto; margin:0">Xóa</button></td>
+                </tr>`;
+            }
+        });
+    }
+
+    // 2. HỆ THỐNG DUYỆT NẠP (Lắng nghe history_bank nhưng ở trạng thái "pending")
+    // Lưu ý: Khách bank xong sẽ push vào nhánh 'bank_requests'
+    db.ref('bank_requests').on('value', s => {
+        const area = document.getElementById('bank-req-list');
+        const count = document.getElementById('count-req');
+        area.innerHTML = "";
+        const data = s.val();
+        if(!data) { 
+            area.innerHTML = `<p style="text-align:center; color:#4a5568; margin-top:50px;">Không có yêu cầu nạp tiền nào.</p>`;
+            count.innerText = "0 yêu cầu";
+            return; 
+        }
+        
+        const keys = Object.keys(data);
+        count.innerText = keys.length + " yêu cầu";
+
+        keys.forEach(k => {
+            const req = data[k];
+            area.innerHTML += `
+                <div class="req-card">
+                    <div class="req-info">
+                        <span class="req-user">${req.user} (${req.shop === 'users_shop1' ? 'S1' : 'S2'})</span>
+                        <span class="req-amt">+${Number(req.amount).toLocaleString()}đ</span>
+                    </div>
+                    <div style="font-size:11px; color:#718096; margin-bottom:10px;">Nội dung: ${req.content}</div>
+                    <div class="req-btns">
+                        <button class="btn-confirm" onclick="approveBank('${k}', '${req.shop}', '${req.user}', ${req.amount})">DUYỆT NẠP</button>
+                        <button class="btn-deny" onclick="deleteBank('${k}')">XÓA BỎ</button>
+                    </div>
+                </div>
+            `;
+        });
+    });
+
+    function approveBank(reqId, shop, user, amt) {
+        // 1. Cộng tiền cho User
+        db.ref(shop + '/' + user + '/balance').once('value', s => {
+            const current = s.val() || 0;
+            db.ref(shop + '/' + user + '/balance').set(current + amt);
+            // 2. Xóa yêu cầu sau khi duyệt
+            db.ref('bank_requests/' + reqId).remove();
+            alert("Đã duyệt nạp cho " + user);
+        });
+    }
+
+    function deleteBank(reqId) {
+        if(confirm("Xóa yêu cầu nạp này?")) db.ref('bank_requests/' + reqId).remove();
+    }
+
+    // 3. QUẢN LÝ KHO KEY
+    function loadKeys() {
+        const path = document.getElementById('sel-key-path').value;
+        db.ref('keys/' + path).on('value', s => {
+            const area = document.getElementById('key-list-area');
+            area.innerHTML = "";
+            const data = s.val();
+            if(!data) { area.innerHTML = "<p style='color:#4a5568; text-align:center;'>Hết hàng.</p>"; return; }
+            Object.keys(data).forEach(kId => {
+                area.innerHTML += `
+                    <div class="key-row">
+                        <span>${data[kId]}</span>
+                        <button onclick="delKey('${path}','${kId}')" style="background:none; color:var(--red); width:auto; margin:0; padding:0;">Xóa</button>
+                    </div>
+                `;
+            });
+        });
+    }
+
+    // --- CÁC HÀM BỔ TRỢ ---
+    function adjustBalance() {
+        const shop = document.getElementById('sel-shop-u').value;
+        const u = document.getElementById('edit-name').value.trim().toLowerCase();
+        const amt = parseInt(document.getElementById('edit-amt').value);
+        if(!u || isNaN(amt)) return alert("Nhập đủ tin!");
+        db.ref(shop+'/'+u+'/balance').once('value', s => {
+            db.ref(shop+'/'+u+'/balance').set((s.val()||0) + amt);
+            alert("Đã cập nhật!");
+        });
+    }
+
+    function upKeys() {
+        const path = document.getElementById('sel-key-path').value;
+        const keys = document.getElementById('inp-keys').value.trim().split('\n');
+        keys.forEach(k => { if(k.trim()) db.ref('keys/'+path).push(k.trim()); });
+        document.getElementById('inp-keys').value = "";
+        alert("Đã up!");
+    }
+
+    function clearStock() {
+        const path = document.getElementById('sel-key-path').value;
+        if(confirm("Xóa sạch gói này?")) db.ref('keys/'+path).remove();
+    }
+
+    function delUser(p, u) { if(confirm("Xóa User?")) db.ref(p+'/'+u).remove(); }
+    function delKey(p, id) { db.ref('keys/'+p+'/'+id).remove(); }
+
+    // Chạy lần đầu
+    loadUsers(); loadKeys();
+</script>
+</body>
+</html>
